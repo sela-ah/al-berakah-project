@@ -33,6 +33,25 @@ ipcMain.handle("saveFile", async (e, name, data) => {
   return true;
 });
 
+// Excel auto-save: one file in a folder the user picks (for example OneDrive).
+const xcfg = () => path.join(app.getPath("userData"), "excel.json");
+const xdir = () => { try { return JSON.parse(fs.readFileSync(xcfg(), "utf8")).dir || ""; } catch (e) { return ""; } };
+const XNAME = "Al Berakah - All entries.xlsx";
+ipcMain.handle("excelFolder", () => xdir());
+ipcMain.handle("excelPick", async () => {
+  const r = await dialog.showOpenDialog({ title: "Folder for the Excel file", properties: ["openDirectory", "createDirectory"] });
+  if (r.canceled || !r.filePaths[0]) return xdir();
+  fs.writeFileSync(xcfg(), JSON.stringify({ dir: r.filePaths[0] }));
+  return r.filePaths[0];
+});
+ipcMain.handle("excelOff", () => { fs.rmSync(xcfg(), { force: true }); return ""; });
+ipcMain.handle("excelWrite", (e, data) => {
+  const d = xdir();
+  if (!d) return true;
+  try { fs.writeFileSync(path.join(d, XNAME), data); return true; }
+  catch (err) { return false; }
+});
+
 // Automatic updates (used when the installer comes from a GitHub Release).
 let autoUpdater = null;
 try { autoUpdater = require("electron-updater").autoUpdater; } catch (e) { autoUpdater = null; }
